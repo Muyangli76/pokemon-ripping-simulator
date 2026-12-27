@@ -460,6 +460,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
  <div><div class="eyebrow" id="heroEyebrow">MEGA EVOLUTION · JAPANESE EXPANSION</div><h1 id="heroTitle">NINJA <span>SPINNER.</span></h1><p id="heroDescription">Rip open Japanese M4 boosters, flip authentic card artwork and chase Mega Greninja ex. Your collection, conservative card values and pack ROI all stay together in your browser.</p></div>
  <div class="stats"><div class="stat"><b id="packsStat">0</b><small>PACKS OPENED</small></div><div class="stat"><b id="uniqueStat">0/120</b><small>UNIQUE CARDS</small></div><div class="stat"><b id="roiStat">—</b><small>COLLECTION ROI</small></div></div>
 </section>
+<section id="multiplayer" class="panel" style="margin:0 0 18px;padding:16px"><div class="panel-label">PLAY TOGETHER</div><h2 style="margin:6px 0">Open packs with a friend</h2><p style="color:#a3b3c9;font-size:12px">Create a room and share the code. Open packs as usual to share your pulls live. Collections stay on each device.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><input id="mpName" maxlength="24" placeholder="Your name" aria-label="Your name" style="max-width:140px"><input id="mpCode" inputmode="numeric" maxlength="4" placeholder="Room code" aria-label="Room code" style="max-width:120px"><button class="btn" id="mpCreate">Create room</button><button class="btn" id="mpJoin">Join room</button><button class="btn hidden" id="mpLeave">Leave</button></div><p id="mpStatus" role="status" aria-live="polite" style="font-size:12px;color:#a3b3c9">Not connected.</p><div id="mpFeed" aria-live="polite" style="font-size:12px;max-height:150px;overflow:auto"></div><p style="font-size:10px;color:#92a5bf">Room codes are easy to guess; do not share private information. Live pulls are not saved in the room.</p></section>
 <nav class="tabs"><button class="tab active" data-tab="opening">✦ OPEN</button><button class="tab" data-tab="shop">▣ SHOP</button><button class="tab" data-tab="binder">▦ COLLECTION</button><button class="tab" data-tab="roi">◇ P&L / ROI</button></nav>
 
 <section class="shop-area hidden" id="shopArea">
@@ -2306,6 +2307,37 @@ document.title='Pokémon TCG Collector’s Lab — V7.1 Balanced Cinematic Openi
   });
   if ($('setStatus')) $('setStatus').textContent='V7.3 · refreshed Singapore sealed-pack benchmarks · 8 Dec 2026.';
   document.title='Pokémon TCG Collector’s Lab — V7.3 Updated Singapore Sealed-Pack Benchmarks';
+})();
+
+
+// Multiplayer broadcasts are transient; the existing local binder is unchanged.
+(function(){
+  const URL='https://cpunuyybwnoiszrwqdhp.supabase.co';
+  const KEY='sb_publishable_osRqyJMR-Rc8vObhv2YYNQ_4jJopg7O';
+  let client=null,channel=null,connected=false,room='',player='';
+  const id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+  const status=msg=>{$('mpStatus').textContent=msg};
+  function feed(msg){const el=document.createElement('div');el.style.cssText='padding:5px 0;border-bottom:1px solid #304561';el.textContent=msg;$('mpFeed').prepend(el);while($('mpFeed').children.length>30)$('mpFeed').lastChild.remove()}
+  function name(){return $('mpName').value.trim().slice(0,24)||'Trainer'}
+  async function leave(){connected=false;const old=channel;channel=null;room='';$('mpLeave').classList.add('hidden');if(old&&client)await client.removeChannel(old);status('Not connected.')}
+  async function join(code){
+    if(!/^\d{4}$/.test(code)){status('Enter a four-digit room code.');return}
+    $('mpCreate').disabled=$('mpJoin').disabled=true;
+    try{
+      await leave();status('Connecting…');
+      if(!client){const lib=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');client=lib.createClient(URL,KEY)}
+      player=name();room=code;$('mpCode').value=code;
+      const ch=client.channel('pack-party-'+code,{config:{presence:{key:id}}});channel=ch;
+      ch.on('broadcast',{event:'pull'},({payload})=>{if(!payload||payload.sender===id)return;feed(String(payload.player||'Trainer').slice(0,24)+' pulled '+String(payload.card||'a card').slice(0,100)+' · '+String(payload.set||'').slice(0,100))});
+      ch.on('presence',{event:'sync'},()=>{if(channel!==ch)return;const people=Object.values(ch.presenceState()).flat().length;status('Room '+code+' · '+people+' online')});
+      ch.subscribe(async state=>{if(channel!==ch)return;if(state==='SUBSCRIBED'){connected=true;$('mpLeave').classList.remove('hidden');status('Room '+code+' · Connected');await ch.track({player})}else if(state==='CHANNEL_ERROR'||state==='TIMED_OUT'||state==='CLOSED'){connected=false;status('Connection lost. Rejoin the room to continue.')}});
+    }catch(e){console.error(e);status('Unable to connect. Check your internet and try again.')}finally{$('mpCreate').disabled=$('mpJoin').disabled=false}
+  }
+  $('mpCreate').addEventListener('click',()=>{const n=new Uint32Array(1);crypto.getRandomValues(n);join(String(n[0]%10000).padStart(4,'0'))});
+  $('mpJoin').addEventListener('click',()=>join($('mpCode').value.trim()));
+  $('mpLeave').addEventListener('click',leave);
+  const originalAdd=addCard;
+  addCard=function(c){const result=originalAdd.apply(this,arguments);if(connected&&channel){channel.send({type:'broadcast',event:'pull',payload:{sender:id,player,card:String(c.name||'a card'),set:String(activeSet?.name||'')}}).catch(e=>console.error('Pull broadcast failed',e))}return result};
 })();
 
 })();
