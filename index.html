@@ -460,7 +460,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
  <div><div class="eyebrow" id="heroEyebrow">MEGA EVOLUTION · JAPANESE EXPANSION</div><h1 id="heroTitle">NINJA <span>SPINNER.</span></h1><p id="heroDescription">Rip open Japanese M4 boosters, flip authentic card artwork and chase Mega Greninja ex. Your collection, conservative card values and pack ROI all stay together in your browser.</p></div>
  <div class="stats"><div class="stat"><b id="packsStat">0</b><small>PACKS OPENED</small></div><div class="stat"><b id="uniqueStat">0/120</b><small>UNIQUE CARDS</small></div><div class="stat"><b id="roiStat">—</b><small>COLLECTION ROI</small></div></div>
 </section>
-<section class="panel" style="margin:0 0 18px;padding:16px"><div class="panel-label">CLOUD COLLECTION · MANUAL SAVE</div><p style="font-size:12px;color:#a3b3c9">Use one account per person. Save after playing; restore to use your collection on another device. This does not sync automatically.</p><div id="cloudAuth" style="display:flex;flex-wrap:wrap;gap:8px"><input id="cloudEmail" type="email" autocomplete="email" placeholder="Email" aria-label="Email"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="btn" id="cloudSignUp">Create account</button><button class="btn" id="cloudSignIn">Sign in</button></div><div id="cloudActions" hidden><span id="cloudUser"></span> <button class="btn" id="cloudSave">Save this device to cloud</button> <button class="btn" id="cloudRestore">Restore cloud save</button> <button class="btn" id="cloudSignOut">Sign out</button></div><button class="btn" id="cloudExport" style="margin-top:8px">Download local backup</button><p id="cloudStatus" role="status" aria-live="polite" style="font-size:12px;color:#a3b3c9">Connecting…</p></section>
+<section class="panel" style="margin:0 0 18px;padding:16px"><div class="panel-label">CLOUD COLLECTION · MANUAL SAVE</div><p style="font-size:12px;color:#a3b3c9">Use one account per person. Save after playing; restore to use your collection on another device. This does not sync automatically.</p><div id="cloudAuth" style="display:flex;flex-wrap:wrap;gap:8px"><input id="cloudEmail" type="email" autocomplete="email" placeholder="Email" aria-label="Email"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="btn" id="cloudSignUp">Create account</button><button class="btn" id="cloudSignIn">Sign in</button></div><div id="cloudActions" hidden><span id="cloudUser"></span> <button class="btn" id="cloudSave">Save this device to cloud</button> <button class="btn" id="cloudRestore">Restore cloud save</button> <button class="btn" id="cloudShare">Share saved set in room</button> <button class="btn" id="cloudSignOut">Sign out</button></div><button class="btn" id="cloudExport" style="margin-top:8px">Download local backup</button><p id="cloudStatus" role="status" aria-live="polite" style="font-size:12px;color:#a3b3c9">Connecting…</p></section>
 <section id="multiplayer" class="panel" style="margin:0 0 18px;padding:16px"><div class="panel-label">PLAY TOGETHER</div><h2 style="margin:6px 0">Open packs with a friend</h2><p style="color:#a3b3c9;font-size:12px">Create a room and share the code. Open packs as usual to share your pulls live. Collections stay on each device.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><input id="mpName" maxlength="24" placeholder="Your name" aria-label="Your name" style="max-width:140px"><input id="mpCode" inputmode="numeric" maxlength="4" placeholder="Room code" aria-label="Room code" style="max-width:120px"><button class="btn" id="mpCreate">Create room</button><button class="btn" id="mpJoin">Join room</button><button class="btn hidden" id="mpLeave">Leave</button></div><p id="mpStatus" role="status" aria-live="polite" style="font-size:12px;color:#a3b3c9">Not connected.</p><p style="font-size:10px;color:#92a5bf">Room codes are easy to guess; do not share private information. Live pulls are not saved in the room.</p></section>
 <nav class="tabs"><button class="tab active" data-tab="opening">✦ OPEN</button><button class="tab" data-tab="shop">▣ SHOP</button><button class="tab" data-tab="binder">▦ COLLECTION</button><button class="tab" data-tab="roi">◇ P&L / ROI</button></nav>
 
@@ -519,6 +519,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
  </aside>
  <section class="panel reveal-panel" id="revealPanel">
   <div class="reveal-head"><div class="panel-label">THE REVEAL TABLE</div><div class="pack-no" id="packNo">PACK #001 · SEALED</div></div>
+<details id="mpCollectionPanel" style="margin:12px 0;padding:10px;border:1px solid #405673;border-radius:12px"><summary class="panel-label" style="cursor:pointer">FRIEND'S SHARED COLLECTION</summary><p id="mpCollectionTitle" style="font-size:11px;color:#a3b3c9">When your friend shares a saved set in this room, it appears here.</p><div id="mpCollectionGrid" style="display:flex;flex-wrap:wrap;gap:8px;max-height:360px;overflow:auto"></div></details>
   <div id="mpLivePanel" style="margin:12px 0;padding:10px;border:1px solid #405673;border-radius:12px;background:#101c2e"><div class="panel-label">FRIEND'S LIVE PULLS · IMAGE UPDATE 2</div><div id="mpFeed" aria-live="polite" style="display:flex;gap:9px;overflow-x:auto;padding:8px 0;min-height:72px"><span id="mpEmpty" style="font-size:11px;color:#92a5bf">Your friend's cards will appear here when you're in a room together.</span></div></div>
   <div class="progress"><div id="progressBar"></div></div>
   <div class="empty" id="emptyState"><div class="symbol">✧</div><h3>What will you pull?</h3><p>Your next big hit might be one pack away. Tear open a booster and find out.</p></div>
@@ -2339,8 +2340,47 @@ document.title='Pokémon TCG Collector’s Lab — V7.1 Balanced Cinematic Openi
     const set=document.createElement('div');set.style.cssText='font-size:9px;color:#a3b3c9;margin-top:3px';set.textContent=String(payload.set||'').slice(0,100);
     item.append(img,who,title,set);feedEl.prepend(item);while(feedEl.children.length>30)feedEl.lastChild.remove();
   }
+  const incomingCollections=new Map();
+  function renderSharedCollection(payload, entries){
+    const title=$('mpCollectionTitle'),grid=$('mpCollectionGrid');$('mpCollectionPanel').open=true;
+    title.textContent=String(payload.player||'Trainer').slice(0,24)+' shared '+String(payload.set||'a set').slice(0,100)+' · '+entries.length+' unique cards';
+    grid.replaceChildren();
+    if(!entries.length){const empty=document.createElement('p');empty.textContent='No cards saved for this set yet.';grid.append(empty);return}
+    for(const entry of entries){
+      if(!entry||typeof entry!=='object')continue;
+      const item=document.createElement('div');item.style.cssText='width:108px;padding:6px;border:1px solid #405673;border-radius:9px;background:#172740';
+      const img=document.createElement('img');img.alt='Card image unavailable';img.loading='lazy';img.style.cssText='display:block;width:100%;height:120px;object-fit:contain;background:#0b1627;border-radius:5px';
+      const urls=Array.isArray(entry.images)?entry.images.slice(0,5):[];let n=0;
+      img.onerror=()=>{while(n<urls.length){try{const url=new window.URL(String(urls[n++]));if(url.protocol==='https:'){img.src=url.href;return}}catch(e){}}img.removeAttribute('src')};img.onerror();
+      const label=document.createElement('div');label.style.cssText='font-size:11px;font-weight:700;overflow-wrap:anywhere';label.textContent=String(entry.name||'Unknown card').slice(0,100);
+      const count=document.createElement('div');count.style.cssText='font-size:10px;color:#c9ff75';count.textContent='Copies: '+Math.max(0,Math.min(999999,Math.floor(Number(entry.count)||0)));
+      item.append(img,label,count);grid.append(item);
+    }
+  }
+  function receiveCollection(payload){
+    if(!payload||payload.sender===id||typeof payload.transfer!=='string'||payload.transfer.length>100||!Number.isInteger(payload.index)||!Number.isInteger(payload.total)||payload.total<1||payload.total>50||payload.index<0||payload.index>=payload.total||!Array.isArray(payload.cards)||payload.cards.length>20)return;
+    const transferKey=String(payload.sender).slice(0,100)+':'+payload.transfer;
+    let batch=incomingCollections.get(transferKey);
+    if(!batch){if(incomingCollections.size>=10)incomingCollections.delete(incomingCollections.keys().next().value);batch={parts:new Array(payload.total),total:payload.total,player:payload.player,set:payload.set};incomingCollections.set(transferKey,batch);setTimeout(()=>incomingCollections.delete(transferKey),60000)}
+    if(batch.total!==payload.total)return;
+    batch.parts[payload.index]=payload.cards;
+    if(Array.from({length:batch.total},(_,i)=>Array.isArray(batch.parts[i])).every(Boolean)){incomingCollections.delete(transferKey);renderSharedCollection(batch,batch.parts.flat())}
+  }
+  document.addEventListener('collector:share-collection',event=>{
+    const request=event.detail;if(!request||typeof request.resolve!=='function')return;
+    if(!connected||!channel){request.reject(new Error('Join a room first.'));return}
+    (async()=>{const active=channel;const transfer=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);const total=Math.max(1,Math.ceil(request.cards.length/20));if(total>50)throw Error('This set is too large to share in one request.');
+      for(let index=0;index<total;index++){
+        if(!connected||channel!==active)throw Error('Room disconnected while sharing.');
+        const result=await active.send({type:'broadcast',event:'collection',payload:{sender:id,player,set:request.set,transfer,index,total,cards:request.cards.slice(index*20,index*20+20)}});
+        if(result!=='ok')throw Error('Could not send all cards. Please try again.');
+      }
+      request.resolve();
+    })().catch(request.reject);
+  });
+
   function name(){return $('mpName').value.trim().slice(0,24)||'Trainer'}
-  async function leave(){connected=false;const old=channel;channel=null;room='';$('mpLeave').classList.add('hidden');if(old&&client)await client.removeChannel(old);status('Not connected.')}
+  async function leave(){connected=false;incomingCollections.clear();$('mpCollectionGrid').replaceChildren();$('mpCollectionTitle').textContent='When your friend shares a saved set in this room, it appears here.';$('mpCollectionPanel').open=false;const old=channel;channel=null;room='';$('mpLeave').classList.add('hidden');if(old&&client)await client.removeChannel(old);status('Not connected.')}
   async function join(code){
     if(!/^\d{4}$/.test(code)){status('Enter a four-digit room code.');return}
     $('mpCreate').disabled=$('mpJoin').disabled=true;
@@ -2350,6 +2390,7 @@ document.title='Pokémon TCG Collector’s Lab — V7.1 Balanced Cinematic Openi
       player=name();room=code;$('mpCode').value=code;
       const ch=client.channel('pack-party-'+code,{config:{presence:{key:id}}});channel=ch;
       ch.on('broadcast',{event:'pull'},({payload})=>{if(!payload||payload.sender===id)return;feed(payload)});
+      ch.on('broadcast',{event:'collection'},({payload})=>receiveCollection(payload));
       ch.on('presence',{event:'sync'},()=>{if(channel!==ch)return;const people=Object.values(ch.presenceState()).flat().length;status('Room '+code+' · '+people+' online')});
       ch.subscribe(async state=>{if(channel!==ch)return;if(state==='SUBSCRIBED'){connected=true;$('mpLeave').classList.remove('hidden');status('Room '+code+' · Connected');await ch.track({player})}else if(state==='CHANNEL_ERROR'||state==='TIMED_OUT'||state==='CLOSED'){connected=false;status('Connection lost. Rejoin the room to continue.')}});
     }catch(e){console.error(e);status('Unable to connect. Check your internet and try again.')}finally{$('mpCreate').disabled=$('mpJoin').disabled=false}
@@ -2382,6 +2423,21 @@ document.title='Pokémon TCG Collector’s Lab — V7.1 Balanced Cinematic Openi
  const prior={};for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(allowed(key))prior[key]=localStorage.getItem(key)}
  try{Object.keys(prior).forEach(k=>localStorage.removeItem(k));Object.entries(row.snapshot.values).forEach(([k,v])=>localStorage.setItem(k,v))}catch(e){Object.keys(row.snapshot.values).forEach(k=>localStorage.removeItem(k));Object.entries(prior).forEach(([k,v])=>localStorage.setItem(k,v));throw Error('Not enough browser storage; restore was cancelled.')}
  sessionStorage.setItem('collector-cloud-restored-'+user.id,String(row.revision));location.reload()});
+ $('cloudShare').onclick=()=>run(async()=>{
+   if(!user)throw Error('Sign in to your cloud account first.');
+   const row=await readCloud();if(!row)throw Error('Save your collection to the cloud first.');
+   if(!validSnapshot(row.snapshot))throw Error('Your cloud save is not in a supported format.');
+   const setKey=getSetSaveKey(activeSet);let saved={};
+   if(row.snapshot.values[setKey])saved=JSON.parse(row.snapshot.values[setKey]);
+   const counts=saved.collection&&typeof saved.collection==='object'?saved.collection:{};
+   const entries=Object.entries(counts).filter(([_,count])=>Number.isFinite(Number(count))&&Number(count)>0).map(([num,count])=>{
+     const card=byNum[num];return {name:String(card?.name||('Card '+num)).slice(0,100),count:Math.min(999999,Math.floor(Number(count))),images:card?imageCandidates(card,240).filter(u=>typeof u==='string'&&u.startsWith('https://')).slice(0,5):[]};
+   });
+   if(!confirm('Share your saved '+activeSet.name+' cards with everyone currently in this room? Your wallet, email and other sets will not be shared. Save first if you want your latest pulls included.'))return;
+   await new Promise((resolve,reject)=>document.dispatchEvent(new CustomEvent('collector:share-collection',{detail:{set:String(activeSet.name).slice(0,100),cards:entries,resolve,reject}})));
+   status('Shared '+entries.length+' saved cards in the room. Ask your friend to share theirs too.');
+ });
+
  $('cloudExport').onclick=()=>exportBackup();
  getClient().then(async c=>{const {data,error}=await c.auth.getSession();if(error)throw error;user=data.session?.user||null;display();if(user){await inspect();const restored=sessionStorage.getItem('collector-cloud-restored-'+user.id);if(restored!==null&&Number(restored)===revision){restoreRequired=false;status('Cloud save restored. Remember to save after new changes.')}sessionStorage.removeItem('collector-cloud-restored-'+user.id)}else status('Sign in to save or restore a collection.')}).catch(e=>status('Cloud connection unavailable: '+(e.message||'please try again.')));
 })();
