@@ -518,7 +518,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
  </aside>
  <section class="panel reveal-panel" id="revealPanel">
   <div class="reveal-head"><div class="panel-label">THE REVEAL TABLE</div><div class="pack-no" id="packNo">PACK #001 · SEALED</div></div>
-  <div id="mpLivePanel" style="margin:12px 0;padding:10px;border:1px solid #405673;border-radius:12px;background:#101c2e"><div class="panel-label">FRIEND'S LIVE PULLS</div><div id="mpFeed" aria-live="polite" style="display:flex;gap:9px;overflow-x:auto;padding:8px 0;min-height:72px"><span id="mpEmpty" style="font-size:11px;color:#92a5bf">Your friend's cards will appear here when you're in a room together.</span></div></div>
+  <div id="mpLivePanel" style="margin:12px 0;padding:10px;border:1px solid #405673;border-radius:12px;background:#101c2e"><div class="panel-label">FRIEND'S LIVE PULLS · IMAGE UPDATE 2</div><div id="mpFeed" aria-live="polite" style="display:flex;gap:9px;overflow-x:auto;padding:8px 0;min-height:72px"><span id="mpEmpty" style="font-size:11px;color:#92a5bf">Your friend's cards will appear here when you're in a room together.</span></div></div>
   <div class="progress"><div id="progressBar"></div></div>
   <div class="empty" id="emptyState"><div class="symbol">✧</div><h3>What will you pull?</h3><p>Your next big hit might be one pack away. Tear open a booster and find out.</p></div>
   <div class="reveal-zone hidden" id="revealZone"></div>
@@ -2322,7 +2322,9 @@ document.title='Pokémon TCG Collector’s Lab — V7.1 Balanced Cinematic Openi
     const feedEl=$('mpFeed');$('mpEmpty')?.remove();
     const item=document.createElement('div');item.style.cssText='flex:0 0 108px;padding:6px;border:1px solid #405673;border-radius:9px;background:#172740;overflow:hidden';
     const img=document.createElement('img');img.alt='';img.loading='lazy';img.style.cssText='display:block;width:100%;height:120px;object-fit:contain;border-radius:5px;background:#0b1627';
-    const candidates=[...(Array.isArray(payload.images)?payload.images:[]),payload.image].slice(0,6).filter(Boolean);
+    const localCard=String(payload.set||'')===String(activeSet?.name||'') ? cards.find(c=>String(c.name||'')===String(payload.card||'')) : null;
+    const localImages=localCard ? imageCandidates(localCard,240) : [];
+    const candidates=[...(Array.isArray(payload.images)?payload.images:[]),payload.image,...localImages].filter((u,i,a)=>u&&a.indexOf(u)===i).slice(0,10);
     let candidateIndex=0;
     function nextImage(){
       while(candidateIndex<candidates.length){
